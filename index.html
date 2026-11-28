@@ -398,13 +398,126 @@ footer {
       .search-wrap { max-width: 100%; }
       .grid { grid-template-columns: 1fr; }
     }
+
+    .login-hdr-btn {
+      background: #14b8a6;
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .login-hdr-btn:hover { background: #0d9488; }
+
+    .modal-close-x {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-close-x:hover { background: #e2e8f0; color: var(--text); }
+    .modal-card { position: relative; }
+
+    .card.locked-card {
+      background: #f8fafc;
+      border-style: dashed;
+      border-color: #cbd5e1;
+      opacity: 0.92;
+    }
+    .preview-badge {
+      background: #dcfce7;
+      color: #166534;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .lock-badge {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .open-btn.locked-btn {
+      background: linear-gradient(135deg, #475569, #334155);
+    }
+
+    .guest-signup-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: linear-gradient(135deg, #fffbeb, #fef3c7);
+      border: 1.5px solid #f59e0b;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+      color: #78350f;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .guest-signup-banner strong { color: #92400e; }
+    .guest-signup-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .guest-cta-btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .guest-cta-btn:hover { opacity: 0.94; }
+    .guest-login-link {
+      background: #ffffff;
+      border: 1px solid #d97706;
+      color: #92400e;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nep-notice-banner {
+      background: linear-gradient(135deg, #f0fdfa, #ecfeff);
+      border: 1px solid #99f6e4;
+      border-left: 4px solid #0d9488;
+      border-radius: 12px;
+      padding: 11px 16px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+      color: #134e4a;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .nep-notice-banner strong { color: #0f766e; }
   </style>
 </head>
 <body oncontextmenu="return false;" ondragstart="return false;" onselectstart="return false;">
 
 <!-- AUTH MODAL -->
-  <div id="auth-modal" class="modal-backdrop">
+  <div id="auth-modal" class="modal-backdrop" style="display:none;" onclick="if(event.target===this)closeAuthModal();">
     <div class="modal-card">
+      <button type="button" class="modal-close-x" onclick="closeAuthModal()" title="Continue in Preview Mode">✕</button>
       <div class="auth-tabs" id="authTabs">
         <button type="button" class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Login</button>
         <button type="button" class="auth-tab" id="tabSignup" onclick="switchAuthTab('signup')">New Signup</button>
@@ -513,6 +626,7 @@ footer {
     <div class="header-right">
       <span class="user-pill" id="userBadge">Learning Portal</span>
       <button type="button" class="hdr-btn edit-btn" id="editPrefBtn" onclick="openPrefModal()">Edit Classes / Subjects</button>
+      <button type="button" class="hdr-btn login-hdr-btn" id="loginOpenBtn" onclick="openAuthModal('signup')">Login / Signup</button>
       <button type="button" class="hdr-btn logout-btn" id="logoutBtn" onclick="logoutUser()">Logout</button>
     </div>
   </header>
@@ -526,6 +640,20 @@ footer {
       <div class="search-wrap">
         <input type="text" id="searchInput" placeholder="Search chapter, quiz, notes..." oninput="renderChapters()" />
       </div>
+    </div>
+
+    <div class="guest-signup-banner" id="guestSignupBanner">
+      <div>
+        <strong>🔓 Unlock 100% Full Content:</strong> You are viewing a <strong>10% Free Preview</strong> (1st chapter per subject &amp; 10% of Quiz). Sign up for free to unlock all chapters, notes, sample papers, and the complete Quiz Portal!
+      </div>
+      <div class="guest-signup-actions">
+        <button type="button" class="guest-cta-btn" onclick="openAuthModal('signup')">Sign Up Free →</button>
+        <button type="button" class="guest-login-link" onclick="openAuthModal('login')">Login</button>
+      </div>
+    </div>
+
+    <div class="nep-notice-banner" id="nepNoticeBanner">
+      <strong>📢 Important Notice (NEP 2020 &amp; New NCERT):</strong> All study materials, interactive chapters, notes, and quizzes on this portal are curated in accordance with the <strong>New National Education Policy (NEP 2020)</strong>, the <strong>latest syllabus</strong>, and the <strong>new NCERT textbooks</strong>.
     </div>
 
     <div class="notice-board" id="noticeBoard">
@@ -671,6 +799,55 @@ footer {
         ALL_SUBJECTS.forEach(s => { sBox.innerHTML += '<label class="check-chip"><input type="checkbox" name="uSubj" value="' + s + '"> ' + s + '</label>'; });
       }
 
+      window.openAuthModal = function (tab) {
+        switchAuthTab(tab || 'login');
+        document.getElementById('auth-modal').style.display = 'flex';
+        window.scrollTo(0, 0);
+      };
+
+      window.closeAuthModal = function () {
+        document.getElementById('auth-modal').style.display = 'none';
+      };
+
+      function computeGuestUnlockedSet() {
+        const unlocked = new Set();
+        const groups = {};
+        chapters.forEach(function (c) {
+          const key = (c.cls || '').toLowerCase() + '||' + (c.subject || '').toLowerCase();
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(c);
+        });
+        Object.keys(groups).forEach(function (key) {
+          const arr = groups[key];
+          const count = Math.max(1, Math.ceil(arr.length * 0.10));
+          for (var i = 0; i < Math.min(count, arr.length); i++) {
+            unlocked.add(arr[i]);
+          }
+        });
+        return unlocked;
+      }
+
+      function enterGuestMode() {
+        currentUser = null;
+        document.getElementById('auth-modal').style.display = 'none';
+        document.getElementById('pref-modal').style.display = 'none';
+        document.getElementById('userBadge').textContent = 'Guest Preview (10% Free)';
+        document.getElementById('heroGreeting').textContent = 'Explore Interactive Learning (Preview)';
+        document.getElementById('editPrefBtn').style.display = 'none';
+        document.getElementById('logoutBtn').style.display = 'none';
+        document.getElementById('loginOpenBtn').style.display = 'inline-block';
+        var gBanner = document.getElementById('guestSignupBanner'); if (gBanner) gBanner.style.display = 'flex';
+        if (!activeClass || !ALL_CLASSES.includes(activeClass)) {
+          activeClass = ALL_CLASSES[0] || 'Class 3';
+        }
+        activeSubject = 'All';
+        activeType = 'All';
+        renderClasses();
+        renderSubjects();
+        renderTypes();
+        renderChapters();
+      }
+
       window.switchAuthTab = function (tab) {
         document.getElementById('authTabs').style.display = tab === 'forgot' ? 'none' : 'grid';
         document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
@@ -700,6 +877,8 @@ footer {
         document.getElementById('heroGreeting').textContent = 'Welcome, ' + user.name;
         document.getElementById('editPrefBtn').style.display = 'inline-block';
         document.getElementById('logoutBtn').style.display = 'inline-block';
+        document.getElementById('loginOpenBtn').style.display = 'none';
+        var gBanner = document.getElementById('guestSignupBanner'); if (gBanner) gBanner.style.display = 'none';
 
         if (!user.classes || !user.classes.length || !user.subjects || !user.subjects.length) {
           openPrefModal();
@@ -743,24 +922,23 @@ footer {
 
       window.logoutUser = function (reasonMsg) {
         if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null; }
-        currentUser = null;
         clearSessionLocally();
         closeViewer();
-        document.getElementById('pref-modal').style.display = 'none';
-        document.getElementById('auth-modal').style.display = 'flex';
-        document.getElementById('editPrefBtn').style.display = 'none';
-        document.getElementById('logoutBtn').style.display = 'none';
-        document.getElementById('userBadge').textContent = 'Learning Portal';
         document.getElementById('lPwd').value = '';
-        switchAuthTab('login');
-        if (reasonMsg) { document.getElementById('loginMsg').textContent = reasonMsg; }
+        enterGuestMode();
+        if (reasonMsg) {
+          switchAuthTab('login');
+          document.getElementById('loginMsg').textContent = reasonMsg;
+          document.getElementById('auth-modal').style.display = 'flex';
+        }
         window.scrollTo(0, 0);
       };
 
       function renderClasses() {
         const bar = document.getElementById('classBar');
         bar.innerHTML = '';
-        ((currentUser && currentUser.classes) ? currentUser.classes : []).forEach(cls => {
+        const clsList = (currentUser && currentUser.classes) ? currentUser.classes : ALL_CLASSES;
+        clsList.forEach(cls => {
           const btn = document.createElement('button');
           btn.className = 'pill-btn' + (cls === activeClass ? ' active' : '');
           btn.textContent = cls;
@@ -772,7 +950,7 @@ footer {
       function renderSubjects() {
         const bar = document.getElementById('subjectBar');
         bar.innerHTML = '';
-        const userSubjs = (currentUser && currentUser.subjects) ? currentUser.subjects : [];
+        const userSubjs = (currentUser && currentUser.subjects) ? currentUser.subjects : ALL_SUBJECTS;
         ['All'].concat(userSubjs).forEach(subj => {
           const btn = document.createElement('button');
           btn.className = 'pill-btn subj-btn' + (subj === activeSubject ? ' active' : '');
@@ -799,7 +977,8 @@ footer {
         grid.innerHTML = '';
         if (!activeClass) return;
 
-        const userSubjsLower = ((currentUser && currentUser.subjects) ? currentUser.subjects : []).map(s => s.toLowerCase());
+        const isGuest = !currentUser;
+        const userSubjsLower = ((currentUser && currentUser.subjects) ? currentUser.subjects : ALL_SUBJECTS).map(s => s.toLowerCase());
         const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
         const filtered = chapters.filter(c => {
@@ -813,21 +992,33 @@ footer {
           return matchClass && matchSubj && matchType && matchQuery;
         });
 
-        document.getElementById('heroStats').textContent = 'Showing ' + filtered.length + ' item(s) in ' + activeClass + ' • ' + activeSubject + ' • ' + activeType;
+        const unlockedSet = isGuest ? computeGuestUnlockedSet() : null;
+        document.getElementById('heroStats').textContent = isGuest
+          ? ('Preview Mode: ' + filtered.length + ' item(s) in ' + activeClass + ' (10% / 1st chapter free — Sign up for 100%)')
+          : ('Showing ' + filtered.length + ' item(s) in ' + activeClass + ' • ' + activeSubject + ' • ' + activeType);
         if (!filtered.length) {
           grid.innerHTML = '<div class="empty-note">No content available for <b>' + activeClass + ' (' + activeSubject + ' • ' + activeType + ')</b> yet.</div>';
           return;
         }
 
         filtered.forEach(item => {
+          const isUnlocked = !isGuest || unlockedSet.has(item);
           const card = document.createElement('div');
-          card.className = 'card';
+          card.className = 'card' + (isUnlocked ? '' : ' locked-card');
           const clsLabel = item.cls.toLowerCase() === 'all' ? 'All Classes' : item.cls;
           const subjLabel = item.subject.toLowerCase() === 'all' ? 'Common' : item.subject;
+          const badgeHtml = isGuest
+            ? (isUnlocked ? '<span class="preview-badge">Free Preview</span>' : '<span class="lock-badge">🔒 Locked</span>')
+            : '';
+          const btnText = isUnlocked ? (isGuest ? 'Open Free Preview' : 'Open Content') : '🔒 Sign up / Login to Unlock';
           card.innerHTML =
             '<div><div class="card-top"><span class="subject-tag">' + subjLabel + '</span><span class="type-badge">' + item.type + '</span></div>' +
-            '<h3>' + item.chapter + '</h3><p>' + clsLabel + '</p></div><button class="open-btn">Open Content</button>';
-          card.querySelector('button').onclick = () => openViewer(item);
+            '<h3>' + item.chapter + '</h3><p>' + clsLabel + ' ' + badgeHtml + '</p></div>' +
+            '<button class="open-btn' + (isUnlocked ? '' : ' locked-btn') + '">' + btnText + '</button>';
+          card.querySelector('button').onclick = () => {
+            if (isUnlocked) openViewer(item);
+            else openAuthModal('signup');
+          };
           grid.appendChild(card);
         });
       };
@@ -836,17 +1027,15 @@ footer {
         const title = item.chapter;
         const target = item.target;
         flushActiveView();
-        if (currentUser) {
-          activeView = {
-            email: currentUser.email,
-            name: currentUser.name,
-            cls: item.cls,
-            subject: item.subject,
-            type: item.type,
-            title: item.chapter,
-            openedAt: Date.now()
-          };
-        }
+        activeView = {
+          email: currentUser ? currentUser.email : 'guest@preview',
+          name: currentUser ? currentUser.name : 'Guest Preview',
+          cls: item.cls,
+          subject: item.subject,
+          type: item.type,
+          title: item.chapter,
+          openedAt: Date.now()
+        };
         const box = document.getElementById('viewerBox');
         const status = document.getElementById('viewerStatus');
         const frame = document.getElementById('simFrame');
@@ -868,7 +1057,15 @@ footer {
           if (res && res.ok && res.mode === 'html') {
             status.style.display = 'none';
             frame.style.display = 'block';
-            frame.srcdoc = res.html;
+            const accessMode = currentUser ? 'full' : 'preview';
+            const modeTag = '<script>window.__PORTAL_ACCESS_MODE__="' + accessMode + '";<\/script>';
+            let injectedHtml = res.html || '';
+            if (/<head[^>]*>/i.test(injectedHtml)) {
+              injectedHtml = injectedHtml.replace(/<head[^>]*>/i, function (m) { return m + modeTag; });
+            } else {
+              injectedHtml = modeTag + injectedHtml;
+            }
+            frame.srcdoc = injectedHtml;
           } else if (res && res.ok && res.mode === 'url') {
             status.style.display = 'none';
             frame.style.display = 'block';
@@ -980,9 +1177,12 @@ footer {
             applyUserSession(savedUser);
           } else {
             clearSessionLocally();
+            enterGuestMode();
           }
+        } else {
+          enterGuestMode();
         }
-      } catch (e) {}
+      } catch (e) { enterGuestMode(); }
 
       function applyContextData(ctx) {
         if (!ctx) return;
@@ -995,7 +1195,7 @@ footer {
         notifications = ctx.notifications || [];
         renderPrefCheckboxes();
         renderNotifications();
-        if (currentUser && activeClass) {
+        if (activeClass) {
           renderTypes();
           renderChapters();
           // Background preload first 3 items of active class for instant opening
