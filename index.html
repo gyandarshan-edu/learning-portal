@@ -678,9 +678,10 @@ footer {
       <div class="viewer-back-bar">
         <button type="button" class="back-float-btn" onclick="closeViewer()">← Back</button>
         <a id="openNewTabBtn" href="#" target="_blank" rel="noopener" class="back-float-btn" style="display:none;">Open Tab ↗</a>
+        <a id="downloadFileBtn" href="#" download="" class="back-float-btn" style="display:none;background:#0d9488;color:#ffffff;border-color:#0d9488;">⬇ Download</a>
       </div>
       <div class="viewer-status" id="viewerStatus">Loading content...</div>
-      <iframe id="simFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+      <iframe id="simFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"></iframe>
     </div>
   </main>
 
@@ -721,7 +722,8 @@ footer {
 
       async function apiCall(action, data) {
         const controller = new AbortController();
-        const timer = setTimeout(function () { controller.abort(); }, 15000);
+        const timeoutMs = (action === "getContent") ? 45000 : 15000;
+        const timer = setTimeout(function () { controller.abort(); }, timeoutMs);
         try {
           const url = APPS_SCRIPT_API_URL + '?action=' + encodeURIComponent(action) + '&data=' + encodeURIComponent(JSON.stringify(data || {}));
           const resp = await fetch(url, { method: 'GET', redirect: 'follow', signal: controller.signal });
@@ -735,7 +737,7 @@ footer {
         } catch (err) {
           clearTimeout(timer);
           if (err.name === 'AbortError') {
-            throw new Error('Server timeout (15s). Please try again.');
+            throw new Error('Server timeout. Please try again.');
           }
           throw err;
         }
@@ -1023,6 +1025,95 @@ footer {
         });
       };
 
+      let activeBlobUrl = null;
+      function revokeActiveBlob() {
+        if (activeBlobUrl) {
+          try { URL.revokeObjectURL(activeBlobUrl); } catch (e) {}
+          activeBlobUrl = null;
+        }
+      }
+      function base64ToBlobUrl(b64, mimeType) {
+        const bin = atob(b64);
+        const len = bin.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+        const blob = new Blob([bytes], { type: mimeType || 'application/octet-stream' });
+        return URL.createObjectURL(blob);
+      }
+      function handleViewerResponse(res) {
+        const status = document.getElementById('viewerStatus');
+        const frame = document.getElementById('simFrame');
+        const tabBtn = document.getElementById('openNewTabBtn');
+        const dlBtn = document.getElementById('downloadFileBtn');
+        revokeActiveBlob();
+        if (dlBtn) { dlBtn.style.display = 'none'; dlBtn.removeAttribute('href'); }
+
+        if (res && res.ok && res.mode === 'html') {
+          status.style.display = 'none';
+          frame.style.display = 'block';
+          const accessMode = currentUser ? 'full' : 'preview';
+          const modeTag = '<script>window.__PORTAL_ACCESS_MODE__="' + accessMode + '";<\/script>';
+          let injectedHtml = res.html || '';
+          if (/<head[^>]*>/i.test(injectedHtml)) {
+            injectedHtml = injectedHtml.replace(/<head[^>]*>/i, function (m) { return m + modeTag; });
+          } else {
+            injectedHtml = modeTag + injectedHtml;
+          }
+          frame.srcdoc = injectedHtml;
+          return;
+        }
+
+        if (res && res.ok && res.mode === 'file' && res.base64) {
+          activeBlobUrl = base64ToBlobUrl(res.base64, res.mimeType);
+          const safeName = res.fileName || 'document';
+          if (dlBtn) {
+            dlBtn.href = activeBlobUrl;
+            dlBtn.setAttribute('download', safeName);
+            dlBtn.style.display = 'inline-block';
+          }
+          if (res.url && tabBtn) {
+            tabBtn.href = res.url;
+            tabBtn.style.display = 'inline-block';
+          }
+          if (res.fileType === 'pdf') {
+            status.style.display = 'none';
+            frame.style.display = 'block';
+            frame.src = activeBlobUrl;
+          } else {
+            frame.style.display = 'none';
+            status.style.display = 'flex';
+            status.innerHTML =
+              '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:24px;max-width:420px;text-align:center;box-shadow:0 10px 28px rgba(15,23,42,0.12);">' +
+              '<div style="font-size:38px;margin-bottom:8px;">📄</div>' +
+              '<div style="font-size:16px;font-weight:700;color:#0f172a;margin-bottom:6px;word-break:break-word;">' + safeName + '</div>' +
+              '<div style="font-size:13px;color:#475569;margin-bottom:16px;">Click below to download this Word document to your device.</div>' +
+              '<a href="' + activeBlobUrl + '" download="' + safeName.replace(/"/g, '') + '" style="display:inline-block;padding:10px 20px;border-radius:8px;background:linear-gradient(135deg,#0f4c5c,#14b8a6);color:#fff;font-weight:700;text-decoration:none;font-size:14px;">⬇ Download File</a>' +
+              '</div>';
+          }
+          return;
+        }
+
+        if (res && res.ok && res.mode === 'url') {
+          status.style.display = 'none';
+          frame.style.display = 'block';
+          frame.src = res.url;
+          if (tabBtn) {
+            tabBtn.href = res.url;
+            tabBtn.style.display = 'inline-block';
+          }
+          if (dlBtn && res.downloadUrl) {
+            dlBtn.href = res.downloadUrl;
+            if (res.fileName) dlBtn.setAttribute('download', res.fileName);
+            else dlBtn.removeAttribute('download');
+            dlBtn.target = '_blank';
+            dlBtn.style.display = 'inline-block';
+          }
+          return;
+        }
+
+        status.textContent = (res && res.message) ? res.message : 'Unable to load content.';
+      }
+
       window.openViewer = async function (item) {
         const title = item.chapter;
         const target = item.target;
@@ -1039,9 +1130,10 @@ footer {
         const box = document.getElementById('viewerBox');
         const status = document.getElementById('viewerStatus');
         const frame = document.getElementById('simFrame');
-
-                var tabBtn = document.getElementById('openNewTabBtn');
-        tabBtn.style.display = 'none';
+        const tabBtn = document.getElementById('openNewTabBtn');
+        const dlBtn = document.getElementById('downloadFileBtn');
+        if (tabBtn) tabBtn.style.display = 'none';
+        if (dlBtn) { dlBtn.style.display = 'none'; dlBtn.removeAttribute('href'); }
         frame.style.display = 'none';
         frame.removeAttribute('src');
         frame.removeAttribute('srcdoc');
@@ -1054,27 +1146,7 @@ footer {
         try {
           const res = contentCache[target] || await apiCall('getContent', { target: target });
           if (res && res.ok) contentCache[target] = res;
-          if (res && res.ok && res.mode === 'html') {
-            status.style.display = 'none';
-            frame.style.display = 'block';
-            const accessMode = currentUser ? 'full' : 'preview';
-            const modeTag = '<script>window.__PORTAL_ACCESS_MODE__="' + accessMode + '";<\/script>';
-            let injectedHtml = res.html || '';
-            if (/<head[^>]*>/i.test(injectedHtml)) {
-              injectedHtml = injectedHtml.replace(/<head[^>]*>/i, function (m) { return m + modeTag; });
-            } else {
-              injectedHtml = modeTag + injectedHtml;
-            }
-            frame.srcdoc = injectedHtml;
-          } else if (res && res.ok && res.mode === 'url') {
-            status.style.display = 'none';
-            frame.style.display = 'block';
-            frame.src = res.url;
-            tabBtn.href = res.url;
-            tabBtn.style.display = 'inline-block';
-          } else {
-            status.textContent = (res && res.message) ? res.message : 'Unable to load content.';
-          }
+          handleViewerResponse(res);
         } catch (err) {
           status.textContent = 'Network Error: ' + err.message;
         }
@@ -1101,6 +1173,7 @@ footer {
 
       window.closeViewer = function (fromPop) {
         flushActiveView();
+        revokeActiveBlob();
         const frame = document.getElementById('simFrame');
         frame.removeAttribute('src');
         frame.removeAttribute('srcdoc');
