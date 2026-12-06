@@ -510,6 +510,30 @@ footer {
       line-height: 1.5;
     }
     .nep-notice-banner strong { color: #0f766e; }
+
+    .pdf-viewer-area {
+      display: none;
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      background: #1e293b;
+      padding: 58px 12px 32px;
+      text-align: center;
+    }
+    .pdf-page-canvas {
+      display: block;
+      margin: 0 auto 14px;
+      max-width: 100%;
+      height: auto;
+      background: #ffffff;
+      border-radius: 6px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+    .pdf-render-msg {
+      color: #e2e8f0;
+      font-size: 14px;
+      padding: 20px;
+    }
   </style>
 </head>
 <body oncontextmenu="return false;" ondragstart="return false;" onselectstart="return false;">
@@ -681,6 +705,7 @@ footer {
         <button type="button" id="downloadFileBtn" onclick="triggerCurrentDownload()" class="back-float-btn" style="display:none;background:#0d9488;color:#ffffff;border-color:#0d9488;">⬇ Download</button>
       </div>
       <div class="viewer-status" id="viewerStatus">Loading content...</div>
+      <div class="pdf-viewer-area" id="pdfViewerArea"><div class="pdf-render-msg" id="pdfRenderMsg"></div><div id="pdfPagesWrap"></div></div>
       <iframe id="simFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"></iframe>
     </div>
   </main>
@@ -1071,35 +1096,67 @@ footer {
           window.open(p.downloadUrl, '_blank', 'noopener');
         }
       };
-      function buildPdfViewerHtml(b64, title) {
-        const safeTitle = String(title || 'PDF Document').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        return '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">' +
-          '<style>body{margin:0;padding:14px 10px 30px;background:#1e293b;font-family:system-ui,sans-serif;color:#f8fafc;text-align:center;}' +
-          '#pdfMsg{padding:24px;font-size:14px;color:#cbd5e1;}' +
-          '.pdf-page{display:block;margin:0 auto 14px;max-width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,0.4);}</style>' +
-          '<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"><\/script>' +
-          '</head><body oncontextmenu="return false;">' +
-          '<div id="pdfMsg">Rendering ' + safeTitle + '...</div>' +
-          '<div id="pdfPages"></div>' +
-          '<script>' +
-          'var b64=' + JSON.stringify(b64) + ';' +
-          'var bin=atob(b64),bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);' +
-          'if(window.pdfjsLib){' +
-          'pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";' +
-          'pdfjsLib.getDocument({data:bytes}).promise.then(function(pdf){' +
-          'document.getElementById("pdfMsg").style.display="none";' +
-          'var wrap=document.getElementById("pdfPages");' +
-          'var renderPage=function(num){' +
-          'if(num>pdf.numPages)return;' +
-          'pdf.getPage(num).then(function(page){' +
-          'var vp=page.getViewport({scale:1.6});' +
-          'var c=document.createElement("canvas");c.className="pdf-page";c.width=vp.width;c.height=vp.height;' +
-          'wrap.appendChild(c);' +
-          'page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise.then(function(){renderPage(num+1);});' +
-          '});};renderPage(1);' +
-          '}).catch(function(err){document.getElementById("pdfMsg").textContent="Preview unavailable ("+err.message+"). Use Download button above.";});' +
-          '}else{document.getElementById("pdfMsg").textContent="Use the Download button above to save this PDF.";}' +
-          '<\/script></body></html>';
+      function renderPdfIntoArea(b64, title) {
+        const area = document.getElementById('pdfViewerArea');
+        const msg = document.getElementById('pdfRenderMsg');
+        const pages = document.getElementById('pdfPagesWrap');
+        if (!area || !pages || !msg) return;
+        pages.innerHTML = '';
+        msg.style.display = 'block';
+        msg.textContent = 'Rendering ' + (title || 'PDF') + '...';
+        area.style.display = 'block';
+
+        if (!window.pdfjsLib) {
+          msg.innerHTML = 'PDF preview library could not load. Please click <strong>⬇ Download</strong> above to save the PDF.';
+          return;
+        }
+        try {
+          const bytes = base64ToBytes(b64);
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const loadTask = pdfjsLib.getDocument({ data: bytes });
+          loadTask.promise.then(function (pdf) {
+            msg.style.display = 'none';
+            var renderNext = function (num) {
+              if (num > pdf.numPages) return;
+              pdf.getPage(num).then(function (page) {
+                var vp = page.getViewport({ scale: 1.5 });
+                var c = document.createElement('canvas');
+                c.className = 'pdf-page-canvas';
+                c.width = vp.width;
+                c.height = vp.height;
+                pages.appendChild(c);
+                page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () {
+                  renderNext(num + 1);
+                });
+              });
+            };
+            renderNext(1);
+          }).catch(function () {
+            // Fallback without Web Worker if cross-origin worker is blocked
+            pdfjsLib.getDocument({ data: bytes, disableWorker: true }).promise.then(function (pdf) {
+              msg.style.display = 'none';
+              var renderNext = function (num) {
+                if (num > pdf.numPages) return;
+                pdf.getPage(num).then(function (page) {
+                  var vp = page.getViewport({ scale: 1.5 });
+                  var c = document.createElement('canvas');
+                  c.className = 'pdf-page-canvas';
+                  c.width = vp.width;
+                  c.height = vp.height;
+                  pages.appendChild(c);
+                  page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () {
+                    renderNext(num + 1);
+                  });
+                });
+              };
+              renderNext(1);
+            }).catch(function (err2) {
+              msg.innerHTML = 'Preview unavailable (' + (err2 && err2.message ? err2.message : 'error') + '). Click <strong>⬇ Download</strong> above to save.';
+            });
+          });
+        } catch (err) {
+          msg.innerHTML = 'Preview unavailable. Click <strong>⬇ Download</strong> above to save.';
+        }
       }
       function buildLatexHtml(rawContent, title) {
         const safeTitle = String(title || 'Study Notes').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1124,7 +1181,7 @@ footer {
           '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"><\/script>' +
           '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"><\/script>' +
           '<script>window.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false},{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});<\/script>' +
-          '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:0 auto;padding:24px 20px 50px;background:#f8fafc;color:#0f172a;line-height:1.75;font-size:16px;}' +
+          '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:0 auto;padding:58px 20px 50px;background:#f8fafc;color:#0f172a;line-height:1.75;font-size:16px;}' +
           '.doc-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:26px 28px;box-shadow:0 6px 22px rgba(15,23,42,0.06);}' +
           'h1,h2{color:#0f4c5c;border-bottom:1px solid #e2e8f0;padding-bottom:6px;}h3{color:#1e3a8a;}' +
           '.print-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:10px;border-bottom:1px dashed #cbd5e1;}' +
@@ -1138,10 +1195,12 @@ footer {
       function handleViewerResponse(res) {
         const status = document.getElementById('viewerStatus');
         const frame = document.getElementById('simFrame');
+        const pdfArea = document.getElementById('pdfViewerArea');
         const tabBtn = document.getElementById('openNewTabBtn');
         const dlBtn = document.getElementById('downloadFileBtn');
         revokeActiveBlob();
         if (dlBtn) dlBtn.style.display = 'none';
+        if (pdfArea) pdfArea.style.display = 'none';
 
         if (res && res.ok && res.mode === 'html') {
           status.style.display = 'none';
@@ -1180,8 +1239,8 @@ footer {
           }
           if (res.fileType === 'pdf') {
             status.style.display = 'none';
-            frame.style.display = 'block';
-            frame.srcdoc = buildPdfViewerHtml(res.base64, safeName);
+            frame.style.display = 'none';
+            renderPdfIntoArea(res.base64, safeName);
           } else {
             frame.style.display = 'none';
             status.style.display = 'flex';
@@ -1237,6 +1296,7 @@ footer {
         const dlBtn = document.getElementById('downloadFileBtn');
         if (tabBtn) tabBtn.style.display = 'none';
         if (dlBtn) dlBtn.style.display = 'none';
+        var pa2 = document.getElementById('pdfViewerArea'); if (pa2) pa2.style.display = 'none';
         frame.style.display = 'none';
         frame.removeAttribute('src');
         frame.removeAttribute('srcdoc');
@@ -1280,6 +1340,7 @@ footer {
         const frame = document.getElementById('simFrame');
         frame.removeAttribute('src');
         frame.removeAttribute('srcdoc');
+        var pa = document.getElementById('pdfViewerArea'); if (pa) pa.style.display = 'none';
         document.getElementById('viewerBox').style.display = 'none';
         document.body.style.overflow = '';
         if (!fromPop && location.hash === '#content') { try { history.back(); } catch (e) {} }
