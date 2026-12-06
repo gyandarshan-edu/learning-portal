@@ -678,7 +678,7 @@ footer {
       <div class="viewer-back-bar">
         <button type="button" class="back-float-btn" onclick="closeViewer()">← Back</button>
         <a id="openNewTabBtn" href="#" target="_blank" rel="noopener" class="back-float-btn" style="display:none;">Open Tab ↗</a>
-        <a id="downloadFileBtn" href="#" download="" class="back-float-btn" style="display:none;background:#0d9488;color:#ffffff;border-color:#0d9488;">⬇ Download</a>
+        <button type="button" id="downloadFileBtn" onclick="triggerCurrentDownload()" class="back-float-btn" style="display:none;background:#0d9488;color:#ffffff;border-color:#0d9488;">⬇ Download</button>
       </div>
       <div class="viewer-status" id="viewerStatus">Loading content...</div>
       <iframe id="simFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"></iframe>
@@ -1026,27 +1026,58 @@ footer {
       };
 
       let activeBlobUrl = null;
+      let activeDownloadPayload = null;
       function revokeActiveBlob() {
+        activeDownloadPayload = null;
         if (activeBlobUrl) {
           try { URL.revokeObjectURL(activeBlobUrl); } catch (e) {}
           activeBlobUrl = null;
         }
       }
-      function base64ToBlobUrl(b64, mimeType) {
+      function base64ToBytes(b64) {
         const bin = atob(b64);
         const len = bin.length;
         const bytes = new Uint8Array(len);
         for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+      function base64ToBlobUrl(b64, mimeType) {
+        const bytes = base64ToBytes(b64);
         const blob = new Blob([bytes], { type: mimeType || 'application/octet-stream' });
         return URL.createObjectURL(blob);
       }
+      window.triggerCurrentDownload = function () {
+        if (!activeDownloadPayload) return;
+        const p = activeDownloadPayload;
+        if (p.base64) {
+          try {
+            const bytes = base64ToBytes(p.base64);
+            const dlBlob = new Blob([bytes], { type: 'application/octet-stream' });
+            const dlUrl = URL.createObjectURL(dlBlob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = dlUrl;
+            a.download = p.fileName || 'document';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function () {
+              try { document.body.removeChild(a); } catch (e) {}
+              try { URL.revokeObjectURL(dlUrl); } catch (e) {}
+            }, 2500);
+            return;
+          } catch (e) {}
+        }
+        if (p.downloadUrl) {
+          window.open(p.downloadUrl, '_blank', 'noopener');
+        }
+      };
       function handleViewerResponse(res) {
         const status = document.getElementById('viewerStatus');
         const frame = document.getElementById('simFrame');
         const tabBtn = document.getElementById('openNewTabBtn');
         const dlBtn = document.getElementById('downloadFileBtn');
         revokeActiveBlob();
-        if (dlBtn) { dlBtn.style.display = 'none'; dlBtn.removeAttribute('href'); }
+        if (dlBtn) dlBtn.style.display = 'none';
 
         if (res && res.ok && res.mode === 'html') {
           status.style.display = 'none';
@@ -1065,12 +1096,14 @@ footer {
 
         if (res && res.ok && res.mode === 'file' && res.base64) {
           activeBlobUrl = base64ToBlobUrl(res.base64, res.mimeType);
-          const safeName = res.fileName || 'document';
-          if (dlBtn) {
-            dlBtn.href = activeBlobUrl;
-            dlBtn.setAttribute('download', safeName);
-            dlBtn.style.display = 'inline-block';
-          }
+          const safeName = res.fileName || (res.fileType === 'pdf' ? 'document.pdf' : 'document.docx');
+          activeDownloadPayload = {
+            base64: res.base64,
+            fileName: safeName,
+            mimeType: res.mimeType,
+            downloadUrl: res.downloadUrl || res.url
+          };
+          if (dlBtn) dlBtn.style.display = 'inline-block';
           if (res.url && tabBtn) {
             tabBtn.href = res.url;
             tabBtn.style.display = 'inline-block';
@@ -1087,7 +1120,7 @@ footer {
               '<div style="font-size:38px;margin-bottom:8px;">📄</div>' +
               '<div style="font-size:16px;font-weight:700;color:#0f172a;margin-bottom:6px;word-break:break-word;">' + safeName + '</div>' +
               '<div style="font-size:13px;color:#475569;margin-bottom:16px;">Click below to download this Word document to your device.</div>' +
-              '<a href="' + activeBlobUrl + '" download="' + safeName.replace(/"/g, '') + '" style="display:inline-block;padding:10px 20px;border-radius:8px;background:linear-gradient(135deg,#0f4c5c,#14b8a6);color:#fff;font-weight:700;text-decoration:none;font-size:14px;">⬇ Download File</a>' +
+              '<button type="button" onclick="triggerCurrentDownload()" style="border:none;cursor:pointer;padding:10px 20px;border-radius:8px;background:linear-gradient(135deg,#0f4c5c,#14b8a6);color:#fff;font-weight:700;font-size:14px;">⬇ Download File</button>' +
               '</div>';
           }
           return;
@@ -1102,10 +1135,10 @@ footer {
             tabBtn.style.display = 'inline-block';
           }
           if (dlBtn && res.downloadUrl) {
-            dlBtn.href = res.downloadUrl;
-            if (res.fileName) dlBtn.setAttribute('download', res.fileName);
-            else dlBtn.removeAttribute('download');
-            dlBtn.target = '_blank';
+            activeDownloadPayload = {
+              fileName: res.fileName || 'document',
+              downloadUrl: res.downloadUrl
+            };
             dlBtn.style.display = 'inline-block';
           }
           return;
@@ -1133,7 +1166,7 @@ footer {
         const tabBtn = document.getElementById('openNewTabBtn');
         const dlBtn = document.getElementById('downloadFileBtn');
         if (tabBtn) tabBtn.style.display = 'none';
-        if (dlBtn) { dlBtn.style.display = 'none'; dlBtn.removeAttribute('href'); }
+        if (dlBtn) dlBtn.style.display = 'none';
         frame.style.display = 'none';
         frame.removeAttribute('src');
         frame.removeAttribute('srcdoc');
