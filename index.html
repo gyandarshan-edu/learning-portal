@@ -536,7 +536,7 @@ footer {
     }
   </style>
 </head>
-<body oncontextmenu="return false;" ondragstart="return false;" onselectstart="return false;">
+<body oncontextmenu="return false;" ondragstart="return false;">
 
 <!-- AUTH MODAL -->
   <div id="auth-modal" class="modal-backdrop" style="display:none;" onclick="if(event.target===this)closeAuthModal();">
@@ -706,7 +706,7 @@ footer {
       </div>
       <div class="viewer-status" id="viewerStatus">Loading content...</div>
       <div class="pdf-viewer-area" id="pdfViewerArea"><div class="pdf-render-msg" id="pdfRenderMsg"></div><div id="pdfPagesWrap"></div></div>
-      <iframe id="simFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals"></iframe>
+      <iframe id="simFrame" allow="clipboard-read; clipboard-write" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"></iframe>
     </div>
   </main>
 
@@ -733,10 +733,9 @@ footer {
 
       // Silent background protection
       document.addEventListener('contextmenu', function (e) { e.preventDefault(); return false; });
-      document.addEventListener('copy', function (e) { e.preventDefault(); return false; });
       document.addEventListener('keydown', function (e) {
         const k = e.key ? e.key.toUpperCase() : '';
-        if (e.keyCode === 123 || (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(k)) || (e.ctrlKey && ['U', 'S', 'C', 'P'].includes(k))) {
+        if (e.keyCode === 123 || (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(k)) || (e.ctrlKey && ['U', 'S'].includes(k))) {
           e.preventDefault();
           return false;
         }
