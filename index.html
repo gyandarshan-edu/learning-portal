@@ -1158,12 +1158,13 @@ footer {
       }
       function injectAutoKatex(htmlStr) {
         if (!htmlStr || /katex|mathjax/i.test(htmlStr)) return htmlStr;
+        if (!/(\$\$|\\\[|\\\(|\\frac\{|\\ce\{)/.test(htmlStr)) return htmlStr;
         const katexSnippet =
           '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">' +
           '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"><\/script>' +
           '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"><\/script>' +
           '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"><\/script>' +
-          '<script>window.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){try{renderMathInElement(document.body,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false},{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}catch(e){}}});<\/script>';
+          '<script>window.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){try{renderMathInElement(document.body,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false},{left:"\\\\(",right:"\\\\)",display:false},{left:"\\\\[",right:"\\\\]",display:true}],throwOnError:false});}catch(e){}}});<\/script>';
         if (/<\/head>/i.test(htmlStr)) {
           return htmlStr.replace(/<\/head>/i, katexSnippet + '</head>');
         }
@@ -1191,7 +1192,7 @@ footer {
           '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"><\/script>' +
           '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"><\/script>' +
           '<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"><\/script>' +
-          '<script>window.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false},{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}});<\/script>' +
+          '<script>window.addEventListener("DOMContentLoaded",function(){if(window.renderMathInElement){renderMathInElement(document.body,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false},{left:"\\\\(",right:"\\\\)",display:false},{left:"\\\\[",right:"\\\\]",display:true}],throwOnError:false});}});<\/script>' +
           '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:860px;margin:0 auto;padding:58px 20px 50px;background:#f8fafc;color:#0f172a;line-height:1.75;font-size:16px;}' +
           '.doc-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:26px 28px;box-shadow:0 6px 22px rgba(15,23,42,0.06);}' +
           'h1,h2{color:#0f4c5c;border-bottom:1px solid #e2e8f0;padding-bottom:6px;}h3{color:#1e3a8a;}' +
@@ -1226,7 +1227,7 @@ footer {
           'var bin=atob(b64),bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);' +
           'if(window.mammoth){mammoth.convertToHtml({arrayBuffer:bytes.buffer}).then(function(r){' +
           'var el=document.getElementById("docxBody");el.innerHTML=r.value||"<p>Empty document.</p>";' +
-          'if(window.renderMathInElement){try{renderMathInElement(el,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false},{left:"\\(",right:"\\)",display:false},{left:"\\[",right:"\\]",display:true}],throwOnError:false});}catch(e){}}' +
+          'if(window.renderMathInElement){try{renderMathInElement(el,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false},{left:"\\\\(",right:"\\\\)",display:false},{left:"\\\\[",right:"\\\\]",display:true}],throwOnError:false});}catch(e){}}' +
           '}).catch(function(){document.getElementById("docxBody").innerHTML="<p>Preview unavailable for this .doc/.docx file. Please use the <strong>⬇ Download</strong> button above.</p>";});' +
           '}else{document.getElementById("docxBody").innerHTML="<p>Use the <strong>⬇ Download</strong> button above to save this document.</p>";}' +
           '<\/script></body></html>';
@@ -1308,7 +1309,7 @@ footer {
           status.style.display = 'none';
           frame.style.display = 'block';
           const accessMode = currentUser ? 'full' : 'preview';
-          const modeTag = '<script>window.__PORTAL_ACCESS_MODE__="' + accessMode + '";<\/script>' + "<script>document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('button,a,div[onclick]'):null;if(el&&/export\\s+to\\s+google\\s+docs/i.test(el.textContent||'')){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(window.parent&&typeof window.parent.copyContentForGoogleDocs==='function'){window.parent.copyContentForGoogleDocs();}}},true);<\\/script>";
+          const modeTag = '<script>window.__PORTAL_ACCESS_MODE__="' + accessMode + '";<\/script>' + "<script>document.addEventListener('click',function(e){var el=e.target&&e.target.closest?e.target.closest('button,a,div[onclick]'):null;if(el&&/export\\s+to\\s+google\\s+docs/i.test(el.textContent||'')){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(window.parent&&typeof window.parent.copyContentForGoogleDocs==='function'){window.parent.copyContentForGoogleDocs();}}},true);<\/script>";
           let injectedHtml = res.html || '';
           if (/<head[^>]*>/i.test(injectedHtml)) {
             injectedHtml = injectedHtml.replace(/<head[^>]*>/i, function (m) { return m + modeTag; });
