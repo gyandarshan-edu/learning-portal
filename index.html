@@ -703,6 +703,7 @@ footer {
         <button type="button" class="back-float-btn" onclick="closeViewer()">← Back</button>
         <a id="openNewTabBtn" href="#" target="_blank" rel="noopener" class="back-float-btn" style="display:none;">Open Tab ↗</a>
         <button type="button" id="downloadFileBtn" onclick="triggerCurrentDownload()" class="back-float-btn" style="display:none;background:#0d9488;color:#ffffff;border-color:#0d9488;">⬇ Download</button>
+        <button type="button" id="copyDocsBtn" onclick="copyContentForGoogleDocs()" class="back-float-btn" style="display:none;background:#2563eb;color:#ffffff;border-color:#2563eb;">📋 Copy for Google Docs</button>
       </div>
       <div class="viewer-status" id="viewerStatus">Loading content...</div>
       <div class="pdf-viewer-area" id="pdfViewerArea"><div class="pdf-render-msg" id="pdfRenderMsg"></div><div id="pdfPagesWrap"></div></div>
@@ -1231,6 +1232,67 @@ footer {
           '}else{document.getElementById("docxBody").innerHTML="<p>Use the <strong>⬇ Download</strong> button above to save this document.</p>";}' +
           '<\/script></body></html>';
       }
+      window.copyContentForGoogleDocs = async function () {
+        const frame = document.getElementById('simFrame');
+        const btn = document.getElementById('copyDocsBtn');
+        if (!frame || !frame.contentDocument || !frame.contentDocument.body) {
+          alert('Please wait for the content to finish loading.');
+          return;
+        }
+        const origText = btn ? btn.textContent : '';
+        if (btn) btn.textContent = 'Copying...';
+        try {
+          const clone = frame.contentDocument.body.cloneNode(true);
+          clone.querySelectorAll('script, style, button, .print-bar, .no-print, [role="dialog"], .modal, .modal-backdrop').forEach(function (el) {
+            el.remove();
+          });
+          // Replace KaTeX rendered math with clean readable text if present
+          clone.querySelectorAll('.katex').forEach(function (k) {
+            const ann = k.querySelector('annotation');
+            if (ann && ann.textContent) {
+              const span = document.createElement('span');
+              span.textContent = ' ' + ann.textContent.trim() + ' ';
+              k.replaceWith(span);
+            }
+          });
+          const htmlContent = clone.innerHTML;
+          const plainText = (clone.innerText || clone.textContent || '').trim();
+
+          let copied = false;
+          if (navigator.clipboard && window.ClipboardItem) {
+            try {
+              const item = new ClipboardItem({
+                'text/html': new Blob([htmlContent], { type: 'text/html' }),
+                'text/plain': new Blob([plainText], { type: 'text/plain' })
+              });
+              await navigator.clipboard.write([item]);
+              copied = true;
+            } catch (e) {}
+          }
+          if (!copied) {
+            const tmp = document.createElement('div');
+            tmp.contentEditable = 'true';
+            tmp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+            tmp.innerHTML = htmlContent;
+            document.body.appendChild(tmp);
+            const range = document.createRange();
+            range.selectNodeContents(tmp);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            copied = document.execCommand('copy');
+            sel.removeAllRanges();
+            document.body.removeChild(tmp);
+          }
+
+          if (btn) btn.textContent = copied ? '✅ Copied! Opening Docs...' : 'Open Docs ↗';
+          window.open('https://docs.new', '_blank', 'noopener');
+          setTimeout(function () { if (btn) btn.textContent = origText; }, 2500);
+        } catch (err) {
+          if (btn) btn.textContent = origText;
+          alert('Copy failed: ' + err.message);
+        }
+      };
       function handleViewerResponse(res) {
         const status = document.getElementById('viewerStatus');
         const frame = document.getElementById('simFrame');
@@ -1239,6 +1301,8 @@ footer {
         const dlBtn = document.getElementById('downloadFileBtn');
         revokeActiveBlob();
         if (dlBtn) dlBtn.style.display = 'none';
+        const cDocsBtn = document.getElementById('copyDocsBtn');
+        if (cDocsBtn) cDocsBtn.style.display = 'none';
         if (pdfArea) pdfArea.style.display = 'none';
 
         if (res && res.ok && res.mode === 'html') {
@@ -1253,6 +1317,7 @@ footer {
             injectedHtml = modeTag + injectedHtml;
           }
           frame.srcdoc = injectAutoKatex(injectedHtml);
+          if (cDocsBtn) cDocsBtn.style.display = 'inline-block';
           return;
         }
 
@@ -1260,6 +1325,7 @@ footer {
           status.style.display = 'none';
           frame.style.display = 'block';
           frame.srcdoc = buildLatexHtml(res.content, res.fileName);
+          if (cDocsBtn) cDocsBtn.style.display = 'inline-block';
           return;
         }
 
@@ -1285,6 +1351,7 @@ footer {
             status.style.display = 'none';
             frame.style.display = 'block';
             frame.srcdoc = buildDocxViewerHtml(res.base64, safeName);
+            if (cDocsBtn) cDocsBtn.style.display = 'inline-block';
           }
           return;
         }
@@ -1330,6 +1397,8 @@ footer {
         const dlBtn = document.getElementById('downloadFileBtn');
         if (tabBtn) tabBtn.style.display = 'none';
         if (dlBtn) dlBtn.style.display = 'none';
+        const cDocsBtn = document.getElementById('copyDocsBtn');
+        if (cDocsBtn) cDocsBtn.style.display = 'none';
         var pa2 = document.getElementById('pdfViewerArea'); if (pa2) pa2.style.display = 'none';
         frame.style.display = 'none';
         frame.removeAttribute('src');
